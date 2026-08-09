@@ -2,14 +2,19 @@ const ExcelJS = require('exceljs');
 
 const TOKEN_RE = /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g;
 
+// Mismo marcador que usa el resto de la app para datos que el usuario debe completar
+// a mano (numero de reserva, memorandos, etc.), para que sea consistente en todo el
+// expediente sin importar si el dato faltante viene del PDF o de un campo manual.
+const PENDIENTE = '[PENDIENTE]';
+
 function resolveToken(data, key) {
   if (Object.prototype.hasOwnProperty.call(data, key)) {
     const v = data[key];
-    // undefined/null indica un dato que debio resolverse en el servidor y no llego:
-    // se deja visible en vez de blanquear en silencio.
-    return v === undefined || v === null ? `[${key}?]` : String(v);
+    // undefined/null/'' indica un dato que debio resolverse (del PDF o del formulario)
+    // y no llego: se deja visible en vez de blanquear en silencio.
+    return v === undefined || v === null || v === '' ? PENDIENTE : String(v);
   }
-  return `{{${key}}}`; // deja visible si falta el dato, para detectarlo facil
+  return `{{${key}}}`; // el token no existe en absoluto: probable bug de plantilla/codigo, se deja crudo para detectarlo
 }
 
 function replaceInString(str, data) {

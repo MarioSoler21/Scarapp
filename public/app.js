@@ -76,10 +76,18 @@ function showStatus(el, message, isError) {
   el.classList.toggle('error', !!isError);
 }
 
+const PENDIENTE = '[PENDIENTE]';
+
 function fillReviewForm(fields) {
   document.querySelectorAll('#form-review [data-k]').forEach((input) => {
     const key = input.dataset.k;
-    if (fields[key] !== undefined && fields[key] !== null) {
+    if (fields[key] === undefined || fields[key] === null) return;
+    // Los inputs numericos no aceptan texto: si el dato no se reconocio del PDF,
+    // se muestra "[PENDIENTE]" como placeholder en vez de un valor invalido.
+    if (input.type === 'number' && fields[key] === PENDIENTE) {
+      input.value = '';
+      input.placeholder = PENDIENTE;
+    } else {
       input.value = fields[key];
     }
   });

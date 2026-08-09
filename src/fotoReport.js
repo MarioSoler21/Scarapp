@@ -33,6 +33,14 @@ function scaledSize(filePath) {
 
 const VALID_TYPES = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg'];
 
+// Mismo marcador que usa el resto de la app para datos que el usuario debe completar
+// a mano; este archivo arma el docx a mano (via docx#patchDocument) y no pasa por
+// wordFill.js, asi que necesita su propio fallback para ser consistente.
+const PENDIENTE = '[PENDIENTE]';
+function orPendiente(v) {
+  return v || PENDIENTE;
+}
+
 function imageParagraph(fotoPath) {
   const { width, height } = scaledSize(fotoPath);
   const ext = path.extname(fotoPath).replace('.', '').toLowerCase();
@@ -109,19 +117,19 @@ async function buildFotoReport(data, informes, outPath) {
     patches: {
       nombre_proyecto: {
         type: PatchType.PARAGRAPH,
-        children: [new TextRun(data.nombre_proyecto || '')],
+        children: [new TextRun(orPendiente(data.nombre_proyecto))],
       },
       jefe_mantenimiento_vias: {
         type: PatchType.PARAGRAPH,
-        children: [new TextRun(data.jefe_mantenimiento_vias || '')],
+        children: [new TextRun(orPendiente(data.jefe_mantenimiento_vias))],
       },
       contratista_nombre: {
         type: PatchType.PARAGRAPH,
-        children: [new TextRun(data.contratista_nombre || '')],
+        children: [new TextRun(orPendiente(data.contratista_nombre))],
       },
       empresa_nombre: {
         type: PatchType.PARAGRAPH,
-        children: [new TextRun(data.empresa_nombre || '')],
+        children: [new TextRun(orPendiente(data.empresa_nombre))],
       },
       FOTOS: {
         type: PatchType.DOCUMENT,

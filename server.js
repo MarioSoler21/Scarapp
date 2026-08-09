@@ -22,6 +22,18 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
 const PENDIENTE = '[PENDIENTE]';
 
+// Campos que parseContrato/parseOrdenInicio intentan extraer de los PDF. Si el
+// documento subido no trae alguno (o el parseo no lo reconoce), se marca como
+// PENDIENTE en vez de quedar vacio sin explicacion.
+const CAMPOS_DESDE_PDF = [
+  'numero_contrato', 'numero_contrato_sufijo', 'numero_contrato_prefijo',
+  'nombre_proyecto', 'ubicacion', 'alcalde_nombre',
+  'contratista_nombre', 'contratista_nombre_tc', 'empresa_nombre',
+  'monto_contrato', 'plazo_dias', 'multa_diaria_pct', 'garantia_pct', 'total_metros',
+  'fecha_firma_contrato', 'fecha_orden_inicio', 'fecha_finalizacion',
+  'depto_supervision', 'gerente_infraestructura', 'fecha_emision_orden',
+];
+
 const parseUpload = multer({ storage: multer.memoryStorage() });
 
 // multer's default disk storage guarda los archivos sin extension; ImageRun de docx
@@ -61,6 +73,15 @@ app.post(
         ...contratoRes.data,
         ...ordenRes.data, // la Orden de Inicio manda si hay choque (fechas, numero de contrato)
       };
+
+      // Campos que deberian venir de los PDF: si el parseo no los encontro, se marcan
+      // como pendientes explicitamente (en vez de quedar en blanco sin aviso) para que
+      // el usuario los vea y complete antes de generar el expediente.
+      CAMPOS_DESDE_PDF.forEach((k) => {
+        if (fields[k] === undefined || fields[k] === null || fields[k] === '') {
+          fields[k] = PENDIENTE;
+        }
+      });
 
       const tipoEstimacion = req.body.tipoEstimacion || 'terraceria';
       const numPeriodos = tipoEstimacion === 'terraceria'
