@@ -62,6 +62,14 @@ function splitPeriods(start, end, n) {
   return out;
 }
 
+/** "25 días del mes de julio del año 2026" (formato usado en el Acta de Recepcion). */
+function formatSpanishDateLong(date) {
+  const dd = date.getUTCDate();
+  const dia = dd === 1 ? 'día' : 'días';
+  const mes = MESES[date.getUTCMonth()];
+  return `${dd} ${dia} del mes de ${mes} del año ${date.getUTCFullYear()}`;
+}
+
 function formatShortDate(date) {
   const dd = String(date.getUTCDate()).padStart(2, '0');
   const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
@@ -75,5 +83,5 @@ function weeklyPeriodCount(plazoDias, max) {
 }
 
 module.exports = {
-  parseSpanishDate, formatSpanishDate, formatShortDate, splitPeriods, diffDays, addDays, weeklyPeriodCount,
+  parseSpanishDate, formatSpanishDate, formatSpanishDateLong, formatShortDate, splitPeriods, diffDays, addDays, weeklyPeriodCount,
 };

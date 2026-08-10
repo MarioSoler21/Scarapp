@@ -145,13 +145,6 @@ function updateOrdenesCambioVisibility() {
   ordenesCambioFieldset.hidden = !ORDENES_CAMBIO_TYPES.includes(currentTipo);
 }
 
-function updateMemoTesoreriaVisibility() {
-  const hide = currentTipo === 'terraceria';
-  document.querySelectorAll('.field-memo-tesoreria').forEach((el) => {
-    el.hidden = hide;
-  });
-}
-
 // --- Informes semanales (varian segun el tipo de estimacion) ---
 
 function renderInformes(informes, plazoDias) {
@@ -281,7 +274,6 @@ document.getElementById('form-upload').addEventListener('submit', async (e) => {
     fillReviewForm(data.fields);
     renderInformes(data.informes, data.fields.plazo_dias);
     updateOrdenesCambioVisibility();
-    updateMemoTesoreriaVisibility();
     ordenesCambioContainer.innerHTML = '';
 
     stepUpload.hidden = true;

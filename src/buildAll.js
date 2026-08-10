@@ -6,6 +6,7 @@ const { fillWordTemplate } = require('./wordFill');
 const { buildFotoReport } = require('./fotoReport');
 const { buildComplexInformeSemanal } = require('./complexInforme');
 const { buildSistemasInformes } = require('./sistemasInforme');
+const { parseSpanishDate, formatSpanishDateLong } = require('./dateUtils');
 
 const TEMPLATES_DIR = path.join(__dirname, '..', 'templates');
 
@@ -89,6 +90,7 @@ function buildCommonData(fields) {
     contratista_nombre: fields.contratista_nombre,
     contratista_nombre_tc: toTitleCase(fields.contratista_nombre),
     empresa_nombre: fields.empresa_nombre,
+    empresa_nombre_tc: toTitleCase(fields.empresa_nombre),
     monto_contrato: numOr(fields.monto_contrato),
     monto_contrato_fmt: formatMoney(fields.monto_contrato),
     plazo_dias: numOr(fields.plazo_dias),
@@ -108,11 +110,13 @@ function buildCommonData(fields) {
     centro_costo: fields.centro_costo,
     numero_reserva: fields.numero_reserva,
     codigo_reserva: fields.codigo_reserva,
-    numero_memorando: fields.numero_memorando,
 
-    fecha_memorando_tesoreria: fields.fecha_memorando_tesoreria,
     fecha_memo_avance: fields.fecha_memo_avance,
     fecha_acuerdo_pago: fields.fecha_acuerdo_pago,
+    fecha_acta_recepcion_larga: (() => {
+      const d = parseSpanishDate(fields.fecha_acta_recepcion);
+      return d ? formatSpanishDateLong(d) : '';
+    })(),
 
     avance_fisico_pct: avanceFisicoPct,
     avance_fisico_frac: typeof avanceFisicoPct === 'number' ? avanceFisicoPct / 100 : '',
@@ -199,15 +203,12 @@ async function generateExpediente(fields, informes, outDir) {
     path.join(outDir, `MEMO AVANCE FISICO ${sufijo}.docx`),
   ));
 
-  // El Memo de Tesoreria ya no se usa en el expediente de Terraceria (se sigue
-  // generando para los demas tipos de estimacion).
-  if (fields.tipo_estimacion !== 'terraceria') {
-    outputs.push(fillWordTemplate(
-      path.join(TEMPLATES_DIR, 'MEMORANDO_TESORERIA.docx'),
-      common,
-      path.join(outDir, `MEMORANDO TESORERIA ${sufijo}.docx`),
-    ));
-  }
+  // El Acta de Recepcion reemplaza al Memorando de Tesoreria en todos los tipos de estimacion.
+  outputs.push(fillWordTemplate(
+    path.join(TEMPLATES_DIR, 'ACTA_RECEPCION.docx'),
+    common,
+    path.join(outDir, `ACTA DE RECEPCION ${sufijo}.docx`),
+  ));
 
   outputs.push(await buildFotoReport(
     common,
