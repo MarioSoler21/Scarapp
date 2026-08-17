@@ -1,7 +1,8 @@
 const path = require('path');
 const fs = require('fs');
 const archiver = require('archiver');
-const { fillExcelTemplate, fillExcelTemplateMultiSheet } = require('./excelFill');
+const ExcelJS = require('exceljs');
+const { fillExcelTemplate, fillExcelTemplateMultiSheet, addImageInRange } = require('./excelFill');
 const { fillWordTemplate } = require('./wordFill');
 const { buildFotoReport } = require('./fotoReport');
 const { buildComplexInformeSemanal } = require('./complexInforme');
@@ -22,6 +23,53 @@ const TYPE_DIR = {
 };
 const COMPLEX_TYPES = new Set(['bacheo_asfaltico', 'bacheo_hidraulico', 'sello_de_juntas', 'pavimentacion_menores']);
 const MAX_ORDENES_CAMBIO = 4;
+
+// Filas del bloque "Orden de Cambio" (oc_label_N/oc_monto_N) en la Ficha Tecnica de
+// cada tipo, para recortar a la cantidad real de ordenes (ver buildOrdenesCambioData).
+// Los demas tipos no tienen este bloque en su Ficha Tecnica.
+const FICHA_TECNICA_OC_ROWS = {
+  pavimentacion_menores: [15, 16, 17, 18],
+  sistemas: [14, 15, 16, 17],
+};
+
+// Espacios para fotos en la Ficha Tecnica de cada tipo (rango de celdas 0-indexado
+// tl..br), en el mismo lugar donde antes habia fotos de ejemplo incrustadas. Terraceria
+// no tiene seccion de fotos en su Ficha Tecnica.
+const FICHA_TECNICA_PHOTO_SLOTS = {
+  bacheo_asfaltico: [
+    { tl: { col: 1, row: 18 }, br: { col: 3, row: 25 } },
+    { tl: { col: 3, row: 18 }, br: { col: 6, row: 25 } },
+    { tl: { col: 3, row: 26 }, br: { col: 6, row: 33 } },
+    { tl: { col: 1, row: 26 }, br: { col: 3, row: 33 } },
+  ],
+  bacheo_hidraulico: [
+    { tl: { col: 0, row: 19 }, br: { col: 3, row: 35 } },
+    { tl: { col: 3, row: 19 }, br: { col: 5, row: 35 } },
+  ],
+  pavimentacion_menores: [
+    { tl: { col: 0, row: 20 }, br: { col: 2, row: 29 } },
+    { tl: { col: 3, row: 20 }, br: { col: 4, row: 29 } },
+  ],
+  sistemas: [
+    { tl: { col: 1, row: 28 }, br: { col: 2, row: 42 } },
+    { tl: { col: 2, row: 28 }, br: { col: 4, row: 42 } },
+    { tl: { col: 6, row: 28 }, br: { col: 7, row: 42 } },
+  ],
+};
+
+/** Inserta hasta `slots.length` fotos (en orden) en los espacios reservados de un .xlsx ya generado. */
+async function insertFotosInSlots(filePath, fotos, slots) {
+  if (!slots || !slots.length || !fotos.length) return;
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+  const sheet = workbook.worksheets[0];
+  slots.forEach((slot, i) => {
+    const foto = fotos[i];
+    if (!foto) return;
+    addImageInRange(workbook, sheet, foto.path, slot.tl, slot.br);
+  });
+  await workbook.xlsx.writeFile(filePath);
+}
 
 const DEFAULT_ACTIVIDADES = [
   'Conformación de rasante, perfilado de cunetas, afinamiento y compactación de calles',
@@ -150,11 +198,18 @@ async function generateExpediente(fields, informes, outDir) {
     path.join(outDir, `ACUERDO PAGO ${sufijo}.xlsx`),
   ));
 
-  outputs.push(await fillExcelTemplate(
+  const ocRows = FICHA_TECNICA_OC_ROWS[fields.tipo_estimacion];
+  const fichaTecnicaData = ocRows
+    ? { ...common, _trimRowBlocks: [{ rowNumbers: ocRows, keep: common._ordenesCambioCount }] }
+    : common;
+  const fichaTecnicaPath = await fillExcelTemplate(
     path.join(TEMPLATES_DIR, tipoDir, 'FICHA_TECNICA.xlsx'),
-    common,
+    fichaTecnicaData,
     path.join(outDir, `FICHA TECNICA ${sufijo}.xlsx`),
-  ));
+  );
+  const todasLasFotos = informes.flatMap((inf) => inf.fotos || []);
+  await insertFotosInSlots(fichaTecnicaPath, todasLasFotos, FICHA_TECNICA_PHOTO_SLOTS[fields.tipo_estimacion]);
+  outputs.push(fichaTecnicaPath);
 
   outputs.push(await fillExcelTemplate(
     path.join(TEMPLATES_DIR, 'SOLICITUD_FORMALIZACION.xlsx'),
@@ -210,11 +265,15 @@ async function generateExpediente(fields, informes, outDir) {
     path.join(outDir, `ACTA DE RECEPCION ${sufijo}.docx`),
   ));
 
-  outputs.push(await buildFotoReport(
-    common,
-    informes,
-    path.join(outDir, `INFORME FOTOGRAFICO ${sufijo}.docx`),
-  ));
+  // Sistemas no usa un Informe Fotografico aparte: sus fotos van dentro de cada
+  // INFORME SEMANAL.xlsx (ver buildSistemasInformes), igual que en los expedientes reales.
+  if (fields.tipo_estimacion !== 'sistemas') {
+    outputs.push(await buildFotoReport(
+      common,
+      informes,
+      path.join(outDir, `INFORME FOTOGRAFICO ${sufijo}.docx`),
+    ));
+  }
 
   const zipPath = path.join(outDir, `Expediente ${sufijo}.zip`);
   await zipFiles(outputs, zipPath);

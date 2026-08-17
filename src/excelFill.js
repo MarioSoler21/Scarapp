@@ -59,6 +59,8 @@ function fillCellValue(value, data) {
  * de todas las hojas usando `data`, y la guarda en `outPath`.
  * Los estilos, imagenes y merges originales se preservan intactos porque solo
  * se toca la propiedad `value` de cada celda.
+ * Si `data._trimRowBlocks` viene definido, se recortan esos bloques de filas de
+ * "capacidad fija" a lo realmente usado (ver `trimListRows`).
  */
 async function fillExcelTemplate(templatePath, data, outPath) {
   const workbook = new ExcelJS.Workbook();
@@ -73,6 +75,13 @@ async function fillExcelTemplate(templatePath, data, outPath) {
         }
       });
     });
+  });
+
+  const sheet = workbook.worksheets[0];
+  const blocks = [...(data._trimRowBlocks || [])]
+    .sort((a, b) => Math.max(...b.rowNumbers) - Math.max(...a.rowNumbers));
+  blocks.forEach(({ rowNumbers, keep }) => {
+    trimListRows(sheet, rowNumbers, keep);
   });
 
   await workbook.xlsx.writeFile(outPath);
@@ -149,6 +158,25 @@ function addImageBelowCell(workbook, sheet, imagePath, extension, anchorCellRef,
   });
 }
 
+// exceljs solo acepta estas 3 extensiones para imagenes incrustadas.
+const EXCEL_IMAGE_TYPES = { jpg: 'jpeg', jpeg: 'jpeg', png: 'png', gif: 'gif' };
+
+function excelImageExtension(filePath) {
+  const ext = filePath.split('.').pop().toLowerCase();
+  return EXCEL_IMAGE_TYPES[ext] || 'png';
+}
+
+/**
+ * Inserta una imagen en una hoja, ocupando exactamente el rango de celdas `tl`..`br`
+ * (ambos {col, row} 0-indexados), igual que un "insertar imagen y ajustar al rango"
+ * hecho a mano en Excel. Se usa para colocar fotos reales en los mismos espacios
+ * donde las plantillas tenian fotos de ejemplo incrustadas.
+ */
+function addImageInRange(workbook, sheet, imagePath, tl, br) {
+  const imageId = workbook.addImage({ filename: imagePath, extension: excelImageExtension(imagePath) });
+  sheet.addImage(imageId, { tl, br, editAs: 'oneCell' });
+}
+
 module.exports = {
-  fillExcelTemplate, fillExcelTemplateMultiSheet, addImageBelowCell, trimListRows, trimSheets,
+  fillExcelTemplate, fillExcelTemplateMultiSheet, addImageBelowCell, addImageInRange, trimListRows, trimSheets,
 };

@@ -1,9 +1,32 @@
 const path = require('path');
-const { fillExcelTemplateMultiSheet } = require('./excelFill');
+const ExcelJS = require('exceljs');
+const { fillExcelTemplateMultiSheet, addImageInRange } = require('./excelFill');
 
 const CAPACITY = 4;
 const ACTIVIDAD_ROWS = [21, 22, 23, 24, 25, 26];
 const PLAN_ROWS = [28, 29, 30, 31, 32, 33];
+
+// Espacios para fotos (cuadricula 2x2), en el mismo lugar donde antes habia fotos de
+// ejemplo incrustadas. Cada informe semanal lleva sus propias fotos en su propio archivo.
+const PHOTO_SLOTS = [
+  { tl: { col: 3, row: 28 }, br: { col: 6, row: 38 } },
+  { tl: { col: 6, row: 28 }, br: { col: 13, row: 38 } },
+  { tl: { col: 3, row: 39 }, br: { col: 6, row: 49 } },
+  { tl: { col: 6, row: 39 }, br: { col: 13, row: 49 } },
+];
+
+async function insertFotos(filePath, fotos) {
+  if (!fotos.length) return;
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.readFile(filePath);
+  const sheet = workbook.worksheets[0];
+  PHOTO_SLOTS.forEach((slot, i) => {
+    const foto = fotos[i];
+    if (!foto) return;
+    addImageInRange(workbook, sheet, foto.path, slot.tl, slot.br);
+  });
+  await workbook.xlsx.writeFile(filePath);
+}
 
 /**
  * Genera hasta 4 archivos .xlsx independientes (Informe Semanal Sistemas No 1..4),
@@ -48,6 +71,8 @@ async function buildSistemasInformes(templatePath, common, periodos, outDir, suf
     const outPath = path.join(outDir, `INFORME SEMANAL SISTEMAS No ${p.numero} ${sufijo}.xlsx`);
     // eslint-disable-next-line no-await-in-loop
     await fillExcelTemplateMultiSheet(templatePath, common, [data], outPath, { keepSheets: 1 });
+    // eslint-disable-next-line no-await-in-loop
+    await insertFotos(outPath, p.fotos || []);
     files.push(outPath);
   }
 
