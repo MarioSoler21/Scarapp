@@ -131,15 +131,58 @@ async function fillExcelTemplateMultiSheet(templatePath, commonData, perSheetDat
   return outPath;
 }
 
+function colLettersToNumber(letters) {
+  let n = 0;
+  for (let i = 0; i < letters.length; i += 1) {
+    n = n * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return n;
+}
+
+function parseMergeRange(range) {
+  const m = range.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+  if (!m) return null;
+  return {
+    left: colLettersToNumber(m[1]),
+    top: Number(m[2]),
+    right: colLettersToNumber(m[3]),
+    bottom: Number(m[4]),
+  };
+}
+
 /**
  * Elimina filas sobrantes de un bloque de "capacidad fija" (ej. hasta 6 filas de
  * actividades ya construidas en la plantilla). Se borra de abajo hacia arriba para
  * que los numeros de fila restantes no se corran durante el proceso.
  * `rowNumbers` debe venir ordenado ascendente y representar TODAS las filas del bloque.
+ *
+ * `sheet.spliceRows` (exceljs) al borrar filas NO reubica ni limpia el registro interno de
+ * celdas combinadas que quedan por debajo del punto de borrado: lo deja intacto apuntando a
+ * las filas de ANTES del borrado, ya desalineado del contenido real (que si se corrio). Eso
+ * deja, por ejemplo, el parrafo de "Descripcion del proyecto" (una sola celda combinada en
+ * la plantilla) convertido en celdas sueltas que muestran el mismo texto repetido en cada
+ * una. Por eso aqui se desarman esos merges ANTES de borrar (si no, el registro stale hace
+ * que volver a combinarlos en su nueva posicion choque con "ya esta combinada") y se vuelven
+ * a aplicar despues, con la fila ajustada segun cuantas filas se borraron.
  */
 function trimListRows(sheet, rowNumbers, keepCount) {
   const toRemove = rowNumbers.slice(keepCount).sort((a, b) => b - a);
+  if (!toRemove.length) return;
+
+  const blockEnd = Math.max(...rowNumbers);
+  const mergesBelow = sheet.model.merges
+    .map(parseMergeRange)
+    .filter((r) => r && r.top > blockEnd);
+
+  mergesBelow.forEach(({ top, left, bottom, right }) => {
+    sheet.unMergeCells(top, left, bottom, right);
+  });
+
   toRemove.forEach((r) => sheet.spliceRows(r, 1));
+
+  mergesBelow.forEach(({ top, left, bottom, right }) => {
+    sheet.mergeCells(top - toRemove.length, left, bottom - toRemove.length, right);
+  });
 }
 
 /** Elimina hojas sobrantes de un libro con "capacidad fija" de hojas (ej. hasta 8 periodos). */
