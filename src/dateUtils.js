@@ -41,8 +41,12 @@ function diffDays(a, b) {
  * Divide el rango [start, end] en `n` periodos consecutivos de tamano similar.
  * Devuelve [{ from, to, label, diasTranscurridos }].
  */
-function splitPeriods(start, end, n) {
+function splitPeriods(start, end, n, opts = {}) {
   if (!start || !end) return [];
+  // contiguous: periodos que NO comparten dia (18-23, 24-29, ...), como en los informes
+  // reales de bacheo/sello/pavimentacion. Terraceria si repite el dia frontera (asi viene
+  // en sus expedientes reales), por eso es opcional.
+  if (opts.contiguous) return splitPeriodsContiguous(start, end, n);
   const totalDays = diffDays(start, end);
   const out = [];
   let cursor = start;
@@ -60,6 +64,38 @@ function splitPeriods(start, end, n) {
     cursor = to;
   }
   return out;
+}
+
+function splitPeriodsContiguous(start, end, n) {
+  const totalDays = diffDays(start, end) + 1; // inclusivo: 18 sep -> 17 oct = 30 dias
+  const chunk = Math.max(1, Math.round(totalDays / n));
+  const out = [];
+  let cursor = start;
+  for (let i = 0; i < n && cursor <= end; i += 1) {
+    const isLast = i === n - 1;
+    let to = isLast ? end : addDays(cursor, chunk - 1);
+    if (to > end) to = end;
+    out.push({
+      from: cursor,
+      to,
+      label: formatPeriodoCompacto(cursor, to),
+      diasTranscurridos: diffDays(start, to) + 1,
+    });
+    cursor = addDays(to, 1);
+  }
+  return out;
+}
+
+/** "del 18 al 23 de septiembre de 2026" / "del 30 de septiembre al 05 de octubre de 2026". */
+function formatPeriodoCompacto(from, to) {
+  const dd = (d) => String(d.getUTCDate()).padStart(2, '0');
+  const mes = (d) => MESES[d.getUTCMonth()];
+  const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
+  if (sameYear && from.getUTCMonth() === to.getUTCMonth()) {
+    return `del ${dd(from)} al ${dd(to)} de ${mes(to)} de ${to.getUTCFullYear()}`;
+  }
+  const fromTxt = sameYear ? `${dd(from)} de ${mes(from)}` : `${dd(from)} de ${mes(from)} de ${from.getUTCFullYear()}`;
+  return `del ${fromTxt} al ${dd(to)} de ${mes(to)} de ${to.getUTCFullYear()}`;
 }
 
 /** "25 días del mes de julio del año 2026" (formato usado en el Acta de Recepcion). */
@@ -83,5 +119,5 @@ function weeklyPeriodCount(plazoDias, max) {
 }
 
 module.exports = {
-  parseSpanishDate, formatSpanishDate, formatSpanishDateLong, formatShortDate, splitPeriods, diffDays, addDays, weeklyPeriodCount,
+  parseSpanishDate, formatSpanishDate, formatSpanishDateLong, formatShortDate, splitPeriods, formatPeriodoCompacto, diffDays, addDays, weeklyPeriodCount,
 };

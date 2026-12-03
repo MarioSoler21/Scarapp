@@ -232,8 +232,10 @@ function renderInformes(informes, plazoDias) {
       `;
       block.appendChild(planWrap);
 
-      addDynRow(actWrap.querySelector('[data-list="actividades"]'));
-      addDynRow(planWrap.querySelector('[data-list="plan"]'));
+      const actList = actWrap.querySelector('[data-list="actividades"]');
+      const planList = planWrap.querySelector('[data-list="plan"]');
+      ((inf.actividades && inf.actividades.length) ? inf.actividades : ['']).forEach((a) => addDynRow(actList, a));
+      ((inf.plan && inf.plan.length) ? inf.plan : ['']).forEach((a) => addDynRow(planList, a));
 
       block.querySelectorAll('[data-add]').forEach((btn) => {
         btn.addEventListener('click', () => {

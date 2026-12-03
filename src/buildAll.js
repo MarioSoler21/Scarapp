@@ -125,6 +125,21 @@ function buildOrdenesCambioData(fields) {
   return data;
 }
 
+// "NELSON ..., GERENTE GENERAL DE LA SOCIEDAD MERCANTIL DENOMINADA: CONSTRUCTORA A Y R, S. DE R.L. DE C.V."
+// (formato de los informes reales). Si la empresa no es sociedad mercantil (S. DE R.L., S.A., ...)
+// o no hay cargo, cae al formato anterior "NOMBRE REPRESENTANTE LEGAL DE EMPRESA".
+function buildContratistaDescripcion(fields) {
+  const nombre = String(fields.contratista_nombre || '').trim();
+  const empresa = String(fields.empresa_nombre || '').trim();
+  const cargo = String(fields.contratista_cargo || '').trim();
+  if (!nombre && !empresa) return '';
+  const esSociedad = /S\.?\s*DE\s*R\.?\s*L|S\.?\s*A\.?(\s|$|,)|SOCIEDAD/i.test(empresa);
+  if (esSociedad && cargo && !/^representante legal$/i.test(cargo)) {
+    return `${nombre}, ${cargo.toUpperCase()} DE LA SOCIEDAD MERCANTIL DENOMINADA: ${empresa}`;
+  }
+  return `${nombre} REPRESENTANTE LEGAL DE ${empresa}`;
+}
+
 function buildCommonData(fields) {
   const periodo = `De ${fields.fecha_orden_inicio} al ${fields.fecha_finalizacion}`;
   const { prefijo, sufijo } = splitNumeroContrato(fields.numero_contrato);
@@ -154,6 +169,7 @@ function buildCommonData(fields) {
     supervisor_nombre: fields.supervisor_nombre,
     supervisor_cargo: fields.supervisor_cargo || 'SUPERVISOR',
     contratista_cargo: fields.contratista_cargo || 'representante legal',
+    contratista_descripcion: buildContratistaDescripcion(fields),
 
     centro_costo: fields.centro_costo,
     numero_reserva: fields.numero_reserva,

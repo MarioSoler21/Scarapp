@@ -54,7 +54,7 @@ function parseContrato(text) {
   if (mAlcalde) data.alcalde_nombre = clean(mAlcalde[1]);
 
   // Contratista (persona natural) + empresa. "el/la señor(a)" cubre ambos generos.
-  const mContratista = flat.match(/y\s+(?:el|la)\s+señor(?:a)?\s*(?:\(a\))?\s*([A-ZÁÉÍÓÚÑ\s]+?)\s*,\s*mayor de edad/i);
+  const mContratista = flat.match(/y\s+(?:el|la)\s+señor(?:a)?\s*(?:\(a\))?\s*:?\s*([A-ZÁÉÍÓÚÑ\s]+?)\s*,\s*mayor de edad/i);
   if (mContratista) {
     data.contratista_nombre = clean(mContratista[1]);
     data.contratista_nombre_tc = toTitleCase(data.contratista_nombre);
@@ -65,7 +65,7 @@ function parseContrato(text) {
   // El termino varia segun la plantilla: "empresa mercantil" o "Sociedad Mercantil",
   // y el nombre puede ir entre parentesis seguido de "constituida" o sin ellos
   // seguido de datos de RTN antes de "constituida"
-  const mEmpresa = flat.match(/(?:empresa|sociedad) mercantil denominada:\s*(?:\(([A-ZÁÉÍÓÚÑ0-9\s.]+?)\)|([A-ZÁÉÍÓÚÑ0-9\s.]+?)\s*,?\s*(?:con RTN|constituida))/i);
+  const mEmpresa = flat.match(/(?:empresa|sociedad) mercantil denominada:\s*(?:\(([A-ZÁÉÍÓÚÑ0-9\s.]+?)\)|([A-ZÁÉÍÓÚÑ0-9\s.,]+?)\s*,?\s*(?:con RTN|con Registro Tributario|constituida))/i);
   if (mEmpresa) {
     data.empresa_nombre = clean(mEmpresa[1] || mEmpresa[2]);
   } else {
@@ -105,6 +105,12 @@ function parseContrato(text) {
   // puede abreviarse "KM" o escribirse completa "KILOMETROS"
   const mKm = flat.match(/LONG\.?\s*APROX\.?\s*(\d+(?:\.\d+)?)\s*(?:KM|KILOMETROS?)/i);
   if (mKm) data.total_metros = Number(mKm[1]) * 1000;
+
+  // Proyectos por area (bacheo, sello, etc.): "ÁREA APROX. 1,000.00 METROS CUADRADOS" -> 1000 m².
+  if (data.total_metros == null) {
+    const mArea = flat.match(/[ÁA]REA\s*APROX\.?\s*([\d,]+(?:\.\d+)?)\s*(?:METROS?\s*CUADRADOS?|M2|M²|MTS?2)/i);
+    if (mArea) data.total_metros = Number(mArea[1].replace(/,/g, ''));
+  }
 
   // Fecha de firma: "a los cuatro (04) dias del mes de mayo del año dos mil veintiseis (2026)"
   const mFirma = flat.match(/a los\s+\S+\s*\((\d{1,2})\)\s*días?\s*del mes de\s+([a-záéíóú]+)\s*del año[^(]*\((\d{4})\)/i);

@@ -170,11 +170,15 @@ function trimListRows(sheet, rowNumbers, keepCount) {
   if (!toRemove.length) return;
 
   const blockEnd = Math.max(...rowNumbers);
-  const mergesBelow = sheet.model.merges
-    .map(parseMergeRange)
-    .filter((r) => r && r.top > blockEnd);
+  const allMerges = sheet.model.merges.map(parseMergeRange).filter(Boolean);
+  const mergesBelow = allMerges.filter((r) => r.top > blockEnd);
+  // Merges propios de las filas que se van a borrar (ej. C30:K30 de una actividad no usada):
+  // si se dejan, quedan "huerfanos" en el registro de exceljs y chocan con los merges que se
+  // reubican hacia arriba ("Cannot merge already merged cells").
+  const removeSet = new Set(toRemove);
+  const mergesInRemoved = allMerges.filter((r) => r.top === r.bottom && removeSet.has(r.top));
 
-  mergesBelow.forEach(({ top, left, bottom, right }) => {
+  [...mergesBelow, ...mergesInRemoved].forEach(({ top, left, bottom, right }) => {
     sheet.unMergeCells(top, left, bottom, right);
   });
 

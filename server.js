@@ -22,6 +22,33 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
 const PENDIENTE = '[PENDIENTE]';
 
+const COMPLEX_TIPOS = new Set(['bacheo_asfaltico', 'bacheo_hidraulico', 'sello_de_juntas', 'pavimentacion_menores']);
+const TIPO_LABEL = {
+  terraceria: 'Terraceria', bacheo_asfaltico: 'Bacheo asfaltico', bacheo_hidraulico: 'Bacheo hidraulico',
+  sello_de_juntas: 'Sello de juntas', pavimentacion_menores: 'Pavimentacion menores', sistemas: 'Sistemas',
+};
+
+// Actividades estandar que se precargan en cada informe (el usuario las puede editar/quitar).
+// Tomadas de los informes semanales reales de bacheo asfaltico.
+const ACTIVIDADES_POR_TIPO = {
+  bacheo_asfaltico: [
+    'Marcaje, corte y demolición de carpeta asfaltica en mal estado.',
+    'Suministro, colocación, compactación y conformación de material selecto',
+    'Imprimación del área a bachear',
+    'Suministro, colocación compactación y conformación de mezcla asfáltica e = 0.07 m',
+  ],
+};
+
+// Deduce el tipo de estimacion a partir del nombre del proyecto del contrato.
+function detectarTipo(nombre) {
+  const n = String(nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/SELLO DE JUNTAS/.test(n)) return 'sello_de_juntas';
+  if (/NO PAVIMENTADA|TERRACERIA/.test(n)) return 'terraceria';
+  if (/CONCRETO ASFALTICO|ASFALT/.test(n)) return 'bacheo_asfaltico';
+  if (/CONCRETO HIDRAULICO|HIDRAULIC/.test(n)) return 'bacheo_hidraulico';
+  return null;
+}
+
 // Campos que parseContrato/parseOrdenInicio intentan extraer de los PDF. Si el
 // documento subido no trae alguno (o el parseo no lo reconoce), se marca como
 // PENDIENTE en vez de quedar vacio sin explicacion.
@@ -90,7 +117,18 @@ app.post(
 
       const start = parseSpanishDate(fields.fecha_orden_inicio);
       const end = parseSpanishDate(fields.fecha_finalizacion);
-      const periods = start && end ? splitPeriods(start, end, numPeriodos) : [];
+      const isComplex = COMPLEX_TIPOS.has(tipoEstimacion);
+      const periods = start && end ? splitPeriods(start, end, numPeriodos, { contiguous: isComplex }) : [];
+
+      // Aviso si el tipo elegido no coincide con lo que dice el contrato (ej. se eligio
+      // "hidraulico" pero el proyecto es "CONCRETO ASFALTICO").
+      const tipoDetectado = detectarTipo(fields.nombre_proyecto);
+      const COMPARABLES = ['terraceria', 'bacheo_asfaltico', 'bacheo_hidraulico'];
+      if (tipoDetectado && tipoDetectado !== tipoEstimacion
+        && COMPARABLES.includes(tipoDetectado) && COMPARABLES.includes(tipoEstimacion)) {
+        errors.push(`El contrato parece ser de tipo "${TIPO_LABEL[tipoDetectado]}" pero se eligio "${TIPO_LABEL[tipoEstimacion] || tipoEstimacion}". Revisa el tipo de estimacion.`);
+      }
+      const actDefault = ACTIVIDADES_POR_TIPO[tipoEstimacion] || [];
 
       const informes = Array.from({ length: numPeriodos }, (_, i) => i + 1).map((n) => {
         const p = periods[n - 1];
@@ -101,8 +139,8 @@ app.post(
           dias_transcurridos: p ? p.diasTranscurridos : '',
           avance_fisico_pct: '',
           metros_ejecutados: '',
-          actividades: [],
-          plan: [],
+          actividades: actDefault.map((a) => `Se trabajó en ${a}`),
+          plan: n < numPeriodos ? actDefault.map((a) => `Se continuará trabajando en ${a}`) : [],
         };
       });
 
