@@ -3,3 +3,8 @@ uploads/*
 !uploads/.gitkeep
 output/*
 !output/.gitkeep
+
+# Variables de entorno locales (nunca subir)
+.env
+.env.*
+!.env.example

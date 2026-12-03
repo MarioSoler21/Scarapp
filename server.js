@@ -11,8 +11,11 @@ const {
   splitPeriods, parseSpanishDate, weeklyPeriodCount, formatShortDate,
 } = require('./src/dateUtils');
 const { generateExpediente } = require('./src/buildAll');
+const { requestLogger, accessLogView, ADMIN_PATH } = require('./src/requestLogger');
 
 const app = express();
+// En Render la app corre detras de un proxy: asi req.ip es la IP real del cliente.
+app.set('trust proxy', true);
 const PORT = process.env.PORT || 4173;
 
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
@@ -71,6 +74,10 @@ const uploadStorage = multer.diskStorage({
 });
 const generateUpload = multer({ storage: uploadStorage, limits: { fileSize: 25 * 1024 * 1024 } });
 
+// Registro de peticiones (antes de static para ver todas; los estaticos se filtran adentro).
+app.use(requestLogger);
+// Ultimos accesos guardados en memoria (requiere la variable ADMIN_TOKEN; sin ella da 404).
+app.get(ADMIN_PATH, accessLogView);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '2mb' }));
 
