@@ -12,6 +12,7 @@ const {
 } = require('./src/dateUtils');
 const { generateExpediente } = require('./src/buildAll');
 const { requestLogger, accessLogView, ADMIN_PATH } = require('./src/requestLogger');
+const { bloqueo, BLOQUEADA } = require('./src/bloqueo');
 
 const app = express();
 // En Render la app corre detras de un proxy: asi req.ip es la IP real del cliente.
@@ -78,6 +79,9 @@ const generateUpload = multer({ storage: uploadStorage, limits: { fileSize: 25 *
 app.use(requestLogger);
 // Ultimos accesos guardados en memoria (requiere la variable ADMIN_TOKEN; sin ella da 404).
 app.get(ADMIN_PATH, accessLogView);
+// Bloqueo por falta de pago (ver src/bloqueo.js). Va DESPUES del registro y de /admin/accesos
+// para que el rastreo siga funcionando, y ANTES de todo lo demas para bloquear la app completa.
+app.use(bloqueo);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json({ limit: '2mb' }));
 
@@ -222,4 +226,5 @@ app.post(
 
 app.listen(PORT, () => {
   console.log(`Generador de expedientes escuchando en http://localhost:${PORT}`);
+  if (BLOQUEADA) console.log('[BLOQUEO] App BLOQUEADA por falta de pago (APP_BLOQUEADA=false para desbloquear).');
 });
